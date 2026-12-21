@@ -1,9 +1,9 @@
 name: Build Krithya Customer APK
 
 on:
-  workflow_dispatch:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -19,11 +19,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install Android SDK
+        run: |
+          sdkmanager --licenses || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -32,16 +31,19 @@ jobs:
 
       - name: Extract Project
         run: |
-          unzip -q *.zip -d project
-          cd project/KrithyaCustomerAndroid
+          mkdir extracted
+          unzip -q *.zip -d extracted
+          find extracted -name settings.gradle -o -name settings.gradle.kts
 
       - name: Build APK
         run: |
-          cd project/KrithyaCustomerAndroid
+          ROOT=$(dirname "$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)")
+          cd "$ROOT"
           gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Krithya-Customer-APK
-          path: project/KrithyaCustomerAndroid/app/build/outputs/apk/debug/app-debug.apk
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
